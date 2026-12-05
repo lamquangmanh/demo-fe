@@ -24,6 +24,10 @@ const eslintConfig = [
       'react-hooks/exhaustive-deps': 'off',
     },
   }),
+  {
+    files: ['src/infrastructure/graphql/generated.tsx'],
+    rules: { '@typescript-eslint/ban-ts-comment': 'off' },
+  },
 ];
 
 export default eslintConfig;

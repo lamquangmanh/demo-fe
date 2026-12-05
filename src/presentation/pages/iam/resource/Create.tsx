@@ -51,6 +51,8 @@ const ResourceCreateDrawer: React.FC<ResourceCreateDrawerProps> = ({
         actions:
           formValues.actions?.map((action) => ({
             ...action,
+            actionId: action.actionId || undefined,
+            resourceId: action.resourceId || undefined,
             description: action.description || '',
           })) || [],
       },
@@ -74,7 +76,7 @@ const ResourceCreateDrawer: React.FC<ResourceCreateDrawerProps> = ({
     <Drawer anchor="right" open={open} onClose={handleClose}>
       <Box
         sx={{
-          width: 1200,
+          width: 'min(1200px, 100vw)',
           height: '100%',
           display: 'flex',
           flexDirection: 'column',

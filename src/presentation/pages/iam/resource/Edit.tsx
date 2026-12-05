@@ -13,6 +13,9 @@ import Stack from '@mui/material/Stack';
 import IconButton from '@mui/material/IconButton';
 import CircularProgress from '@mui/material/CircularProgress';
 import CloseIcon from '@mui/icons-material/Close';
+import Alert from '@mui/material/Alert';
+import MenuItem from '@mui/material/MenuItem';
+import TextField from '@mui/material/TextField';
 
 // import form component
 import ResourceForm from './Form';
@@ -22,6 +25,8 @@ import { ResourceEntity } from '@/domain/entities';
 
 // import from presentation/hooks
 import { useUpdateResource } from '@/presentation/hooks';
+import { RequestType } from '@/common/constants';
+import { useResourceDefaultViewQuery, useSetResourceDefaultViewMutation } from '@/infrastructure/graphql';
 
 interface ResourceEditDrawerProps {
   open: boolean;
@@ -48,6 +53,30 @@ const ResourceEditDrawer: React.FC<ResourceEditDrawerProps> = ({
   });
   const { handleUpdateResourceRequest, loading: isSubmitting } =
     useUpdateResource();
+  const [selectedView, setSelectedView] = React.useState('');
+  const [viewError, setViewError] = React.useState('');
+  const defaultView = useResourceDefaultViewQuery({
+    variables: { resourceId: initialData?.resourceId || '' },
+    skip: !open || !initialData?.resourceId,
+    fetchPolicy: 'network-only',
+  });
+  const [setDefaultView, { loading: savingView }] = useSetResourceDefaultViewMutation();
+
+  useEffect(() => {
+    setSelectedView(defaultView.data?.resourceDefaultView || '');
+    setViewError('');
+  }, [defaultView.data, initialData?.resourceId]);
+
+  const saveDefaultView = async () => {
+    if (!initialData?.resourceId) return;
+    setViewError('');
+    try {
+      await setDefaultView({ variables: { resourceId: initialData.resourceId, actionId: selectedView } });
+      await defaultView.refetch();
+    } catch (error) {
+      setViewError(error instanceof Error ? error.message : 'Không thể lưu VIEW mặc định.');
+    }
+  };
 
   useEffect(() => {
     // Reset form fields when the drawer opens or initialData changes
@@ -79,6 +108,8 @@ const ResourceEditDrawer: React.FC<ResourceEditDrawerProps> = ({
         actions:
           formValues.actions?.map((action) => ({
             ...action,
+            actionId: action.actionId || undefined,
+            resourceId: action.resourceId || undefined,
             description: action.description || '',
           })) || [],
       },
@@ -102,7 +133,7 @@ const ResourceEditDrawer: React.FC<ResourceEditDrawerProps> = ({
     <Drawer anchor="right" open={open} onClose={handleClose}>
       <Box
         sx={{
-          width: 1200,
+          width: 'min(1200px, 100vw)',
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
@@ -146,6 +177,30 @@ const ResourceEditDrawer: React.FC<ResourceEditDrawerProps> = ({
               form={form}
               initialData={initialData}
             />
+          )}
+          {initialData?.resourceId && (
+            <Box sx={{ mt: 3 }}>
+              <Typography variant="h6">VIEW mặc định cho menu</Typography>
+              <Typography variant="body2" sx={{ mb: 2 }}>
+                Lưu resource trước khi chọn action mới. Đổi VIEW có thể làm menu liên kết ngừng hoạt động.
+              </Typography>
+              {(defaultView.error || viewError) && (
+                <Alert severity="error">{viewError || defaultView.error?.message}</Alert>
+              )}
+              <TextField
+                select fullWidth label="VIEW mặc định" value={selectedView}
+                onChange={(event) => setSelectedView(event.target.value)}
+                disabled={defaultView.loading || savingView}
+              >
+                <MenuItem value="">Không chọn</MenuItem>
+                {initialData.actions.filter((action) => action.requestType === RequestType.VIEW && action.url?.trim()).map((action) => (
+                  <MenuItem key={action.actionId} value={action.actionId}>{action.name} — {action.url}</MenuItem>
+                ))}
+              </TextField>
+              <Button sx={{ mt: 2 }} onClick={saveDefaultView} disabled={defaultView.loading || savingView || !!defaultView.error}>
+                Lưu VIEW mặc định
+              </Button>
+            </Box>
           )}
         </Box>
 

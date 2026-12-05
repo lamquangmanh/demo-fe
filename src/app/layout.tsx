@@ -22,11 +22,8 @@ import '@/infrastructure/i18n/i18n';
 import {
   GraphqlProvider,
   LanguageProvider,
-  // NotificationProvider,
+  NotificationProvider,
 } from '@/presentation/providers';
-
-// import authorized layout
-import AuthorizedLayout from '@/presentation/layouts/AuthorizedLayout';
 
 // export const metadata = {
 //   title: 'Materio',
@@ -42,11 +39,6 @@ const RootLayout = ({ children }: ChildrenType) => {
   // ignore layout for health check page
   const isIgnoreLayout = ['/healthz'].includes(pathname);
 
-  // ignore layout for auth pages
-  const isAuthPage = ['/auth/login', '/auth/forgot-password', '/test'].includes(
-    pathname,
-  );
-
   return (
     <html id="__next" dir={direction}>
       <body className="flex is-full min-bs-full flex-auto flex-col">
@@ -54,12 +46,11 @@ const RootLayout = ({ children }: ChildrenType) => {
         {isIgnoreLayout && <>{children}</>}
         {!isIgnoreLayout && (
           <GraphqlProvider>
-            {/* <NotificationProvider> */}
-            <LanguageProvider>
-              {isAuthPage && <>{children}</>}
-              {!isAuthPage && <AuthorizedLayout>{children}</AuthorizedLayout>}
-            </LanguageProvider>
-            {/* </NotificationProvider> */}
+            <NotificationProvider>
+              <LanguageProvider>
+                {children}
+              </LanguageProvider>
+            </NotificationProvider>
           </GraphqlProvider>
         )}
       </body>

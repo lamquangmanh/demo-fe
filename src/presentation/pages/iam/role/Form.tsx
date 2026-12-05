@@ -89,6 +89,7 @@ const RoleForm: React.FC<RoleFormProps> = ({ form, onSubmit, initialData }) => {
 
   // Load initial resource details if editing
   useEffect(() => {
+    let active = true;
     if (initialData?.permissions) {
       const loadResourceDetails = async () => {
         const resourceIds = [
@@ -107,11 +108,14 @@ const RoleForm: React.FC<RoleFormProps> = ({ form, onSubmit, initialData }) => {
           }),
         );
 
-        setResourcesCache(cache);
+        if (active) setResourcesCache(cache);
       };
       loadResourceDetails();
     }
-  }, [initialData, handleGetDetailResourceRequest]);
+    return () => { active = false; };
+    // The request callback changes as its loading state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialData]);
 
   const handleSearchModule = async (value: string) => {
     if (!value || value.length < 2) return;
@@ -313,15 +317,21 @@ const RoleForm: React.FC<RoleFormProps> = ({ form, onSubmit, initialData }) => {
                   }}
                   render={({ field: { onChange, value } }) => (
                     <Autocomplete
-                      options={resourceOptions}
+                      options={[
+                        ...resourceOptions,
+                        ...Object.values(resourcesCache)
+                          .filter((resource) => !resourceOptions.some((option) => option.value === resource.resourceId))
+                          .map((resource) => ({ label: resource.name, value: resource.resourceId })),
+                      ]}
                       loading={resourceLoading}
                       value={
                         resourceOptions.find((opt) => opt.value === value) ||
-                        null
+                        (value && resourcesCache[value] ? { label: resourcesCache[value].name, value } : null)
                       }
                       onChange={(_, newValue) => {
                         const newResourceId = newValue?.value || '';
                         onChange(newResourceId);
+                        form.setValue(`permissions.${index}.actionId`, '');
                         if (newResourceId) {
                           handleResourceSelect(newResourceId);
                         }
@@ -399,6 +409,7 @@ const RoleForm: React.FC<RoleFormProps> = ({ form, onSubmit, initialData }) => {
                         </InputLabel>
                         <Select
                           {...field}
+                          value={actions.some((action) => action.value === field.value) ? field.value : ''}
                           label={t('role.form.permission.actionId', {
                             ns: 'iam',
                           })}

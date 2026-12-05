@@ -43,7 +43,7 @@ const RoleCreateDrawer: React.FC<RoleCreateDrawerProps> = ({
     },
   });
   const { handleCreateRoleRequest, loading: isSubmiting } = useCreateRole({
-    isNotifyError: false,
+    isNotifyError: true,
     isNotifySuccess: true,
   });
 
@@ -53,7 +53,7 @@ const RoleCreateDrawer: React.FC<RoleCreateDrawerProps> = ({
         name: formValues.name,
         description: formValues.description,
         moduleId: formValues.moduleId,
-        permissions: formValues.permissions || [],
+        permissions: (formValues.permissions || []).map(({ actionId, resourceId }) => ({ actionId, resourceId })),
       },
       form.setError,
     );

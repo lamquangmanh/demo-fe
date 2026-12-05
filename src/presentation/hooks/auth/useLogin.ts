@@ -3,9 +3,6 @@
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 
-// import from domain
-import { DASHBOARD_PATH } from '@/common/constants';
-
 // import from presentation/hooks
 import { useAbstractHook } from '../common/useAbstractHook';
 import { useNotify } from '../common/useNotify';
@@ -65,8 +62,7 @@ export function useLogin(options?: Record<string, any>) {
           description: 'You have successfully logged in.',
           duration: 10,
         });
-        // // redirect to dashboard
-        router.push(DASHBOARD_PATH);
+        router.push('/landing');
       } catch (error) {
         console.log('Network or unexpected error:', error);
         // Handle error appropriately, e.g., show a notification

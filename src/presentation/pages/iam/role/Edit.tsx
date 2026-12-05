@@ -71,7 +71,7 @@ const RoleEditDrawer: React.FC<RoleEditDrawerProps> = ({
         name: formValues.name,
         description: formValues.description,
         moduleId: formValues.moduleId,
-        permissions: formValues.permissions || [],
+        permissions: (formValues.permissions || []).map(({ actionId, resourceId }) => ({ actionId, resourceId })),
       },
       form.setError,
     );

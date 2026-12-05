@@ -1,3 +1,44 @@
+fragment GameFields on AdminGame {
+  gameId name slug summary buildKey displayOrder status revision
+}
+
+query PublicGames($search: String!, $page: Int!, $limit: Int!) {
+  publicGames(search: $search, page: $page, limit: $limit) {
+    items { name slug summary coverUrl }
+    page limit totalItems
+  }
+}
+
+query PublicGame($slug: String!) {
+  publicGame(slug: $slug) {
+    game { name slug summary coverUrl }
+    frameUrl mobileSupported
+  }
+}
+
+query AdminGamesPage($search: String!, $status: String!, $page: Int!, $limit: Int!) {
+  adminGamesPage(search: $search, status: $status, page: $page, limit: $limit) {
+    items { ...GameFields }
+    page limit totalItems
+  }
+}
+
+mutation CreateGame($input: CreateGameInput!) {
+  createGame(input: $input) { ...GameFields }
+}
+
+mutation UpdateGame($input: UpdateGameInput!) {
+  updateGame(input: $input) { ...GameFields }
+}
+
+mutation SetGamePublication($gameId: String!, $revision: Int!, $published: Boolean!) {
+  setGamePublication(gameId: $gameId, revision: $revision, published: $published) { ...GameFields }
+}
+
+mutation DeleteGame($gameId: String!, $revision: Int!) {
+  deleteGame(gameId: $gameId, revision: $revision)
+}
+
 query Login($email: String!, $password: String!) {
   login(email: $email, password: $password) {
     accessToken
@@ -19,6 +60,13 @@ query GetMe {
 
 query GetSuperMenus {
   getSuperMenus {
+    flat {
+      id
+      parentId
+      name
+      url
+      icon
+    }
     superMenus {
       name
       description
@@ -35,6 +83,38 @@ query GetSuperMenus {
       }
     }
   }
+}
+
+query MenuItems {
+  menuItems { id parentId name description icon resourceId order active }
+}
+
+mutation ReorderMenuItems($parentId: String!, $menuIds: [String!]!) {
+  reorderMenuItems(parentId: $parentId, menuIds: $menuIds)
+}
+
+query CanAccessPage($url: String!) {
+  canAccessPage(url: $url)
+}
+
+mutation CreateMenuItem($input: MenuItemInput!) {
+  createMenuItem(input: $input) { id }
+}
+
+mutation UpdateMenuItem($id: String!, $input: MenuItemInput!) {
+  updateMenuItem(id: $id, input: $input) { id }
+}
+
+mutation DeleteMenuItem($id: String!) {
+  deleteMenuItem(id: $id)
+}
+
+query ResourceDefaultView($resourceId: String!) {
+  resourceDefaultView(resourceId: $resourceId)
+}
+
+mutation SetResourceDefaultView($resourceId: String!, $actionId: String!) {
+  setResourceDefaultView(resourceId: $resourceId, actionId: $actionId)
 }
 
 query Module($moduleId: String!) {
@@ -444,6 +524,7 @@ query Role($roleId: String!) {
     description
     moduleId
     module {
+      moduleId
       name
     }
     permissions {

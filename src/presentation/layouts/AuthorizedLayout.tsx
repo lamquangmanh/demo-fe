@@ -1,111 +1,89 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-
-// import from constants
-import { LOGIN_PATH } from '@/common/constants';
-
-// import from presentation
-import { useComponentMounted, useSuperMenus } from '@/presentation/hooks';
-// import from presentation/components
-import { PageLoading } from '@/presentation/components/atoms';
-
-// import from domain
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore, AuthState, useMenuStore } from '@/domain/stores';
-
-// Type Imports
-import type { ChildrenType } from '@ui/core/types';
-
-// Layout Imports
-// import LayoutWrapper from '@ui/layouts/LayoutWrapper';
-
-// Component Imports
-// import Providers from '@ui/components/Providers';
-
-// import infrastructure
+import { LOGIN_PATH } from '@/common/constants';
+import { useCanAccessPageQuery, useGetSuperMenusQuery } from '@/infrastructure/graphql';
+import { PageLoading } from '@/presentation/components/atoms';
 import { initializeSocket, disconnectSocket } from '@/infrastructure/websocket';
+import type { ChildrenType } from '@ui/core/types';
 
 const AuthorizedLayout = ({ children }: ChildrenType) => {
   const router = useRouter();
-  const isAuthenticated = useAuthStore(
-    (state: AuthState) => state.isAuthenticated,
+  const pathname = usePathname();
+  const isAuthenticated = useAuthStore((state: AuthState) => state.isAuthenticated);
+  const clearAuthentication = useAuthStore((state) => state.clear);
+  const setFlatMenus = useMenuStore((state) => state.setFlatMenus);
+  const setSuperMenus = useMenuStore((state) => state.setSuperMenus);
+  const clearAll = useMenuStore((state) => state.clearAll);
+  const [hydrated, setHydrated] = useState(false);
+  const ready = hydrated && isAuthenticated;
+  const specialPage = pathname === '/nothing' || pathname === '/403' || pathname === '/landing' || pathname === '/admin';
+  const menus = useGetSuperMenusQuery({
+    skip: !ready,
+    fetchPolicy: 'no-cache',
+  });
+  const access = useCanAccessPageQuery({
+    variables: { url: pathname },
+    skip: !ready || specialPage,
+    fetchPolicy: 'no-cache',
+  });
+  const expiredSession = [menus.error, access.error].some((error) =>
+    error?.graphQLErrors.some((item) => item.extensions?.code === 'UNAUTHORIZED') ||
+    (error?.networkError && 'statusCode' in error.networkError && error.networkError.statusCode === 401),
   );
 
-  const [hydrated, setHydrated] = useState(false);
-
-  // initialize super menus from menu store
-  // and fetch super menus from server if not already fetched
-  // This is to ensure that the super menus are available for the layout
-  const { superMenus, isLoaded, setIsLoaded } = useMenuStore();
-  const { getSuperMenuRequest } = useSuperMenus();
+  useEffect(() => {
+    if (!expiredSession) return;
+    clearAuthentication();
+    clearAll();
+    router.replace(LOGIN_PATH);
+  }, [expiredSession, clearAuthentication, clearAll, router]);
 
   useEffect(() => {
-    // Note: This is just in case you want to take into account manual rehydration.
-    // You can remove the following line if you don't need it.
-    const unSubscribeHydrate = useAuthStore.persist.onHydrate(() =>
-      setHydrated(false),
-    );
-
-    const unSubscribeFinishHydration = useAuthStore.persist.onFinishHydration(
-      () => setHydrated(true),
-    );
-
+    const unsubscribeStart = useAuthStore.persist.onHydrate(() => setHydrated(false));
+    const unsubscribeFinish = useAuthStore.persist.onFinishHydration(() => setHydrated(true));
     setHydrated(useAuthStore.persist.hasHydrated());
-
-    return () => {
-      unSubscribeHydrate();
-      unSubscribeFinishHydration();
-    };
+    return () => { unsubscribeStart(); unsubscribeFinish(); };
   }, []);
 
-  // Check if user is authenticated, if not redirect to login page
-  // This effect runs on the client side to ensure the user is authenticated
-  // before rendering the layout
   useEffect(() => {
     if (!hydrated) return;
     if (!isAuthenticated) {
-      router.push(LOGIN_PATH);
-    } else {
-      // User is authenticated, initialize websocket connection
-      const socket = initializeSocket();
-
-      setTimeout(() => {
-        // Emit an event to notify the server of the new connection
-        socket.emit('hello', { socketId: socket.id });
-      }, 10000);
-
-      return () => {
-        // Clean up the socket connection when the component unmounts
-        disconnectSocket();
-      };
+      clearAll();
+      router.replace(LOGIN_PATH);
+      return;
     }
-  }, [isAuthenticated, router, hydrated]);
+    const socket = initializeSocket();
+    const timer = setTimeout(() => socket.emit('hello', { socketId: socket.id }), 10000);
+    return () => { clearTimeout(timer); disconnectSocket(); };
+  }, [hydrated, isAuthenticated, router, clearAll]);
 
   useEffect(() => {
-    // If superMenus are not fetched, fetch them
-    if (!isLoaded) {
-      getSuperMenuRequest();
-      setIsLoaded(true);
+    if (!menus.data) return;
+    setFlatMenus(menus.data.getSuperMenus.flat);
+    setSuperMenus(menus.data.getSuperMenus.superMenus);
+  }, [menus.data, setFlatMenus, setSuperMenus]);
+
+  useEffect(() => {
+    if (!ready || menus.loading || menus.error || !menus.data) return;
+    if (menus.data.getSuperMenus.flat.length === 0 && pathname !== '/nothing') {
+      router.replace('/nothing');
+    } else if (pathname === '/landing') {
+      const firstPage = menus.data.getSuperMenus.flat.find((item) => item.url);
+      if (firstPage) router.replace(firstPage.url);
+    } else if (!specialPage && !access.loading && !access.error && access.data?.canAccessPage === false) {
+      router.replace('/403');
     }
-  }, [superMenus.length, isLoaded, setIsLoaded, getSuperMenuRequest]);
+  }, [ready, menus.loading, menus.error, menus.data, access.loading, access.error, access.data, pathname, router, specialPage]);
 
-  // Prevent hydration mismatch
-  const isMounted = useComponentMounted();
-  if (!isMounted) return <PageLoading />;
-
-  // If user is not authenticated, redirect to login page
-  if (!isAuthenticated) {
-    // Show nothing (or a loader) while redirecting
-    return <PageLoading />;
-  }
-
-  // return (
-  //   <Providers direction={'ltr'}>
-  //     <LayoutWrapper>{children}</LayoutWrapper>
-  //   </Providers>
-  // );
-
+  if (!ready || expiredSession || menus.loading || (!specialPage && access.loading)) return <PageLoading />;
+  if (menus.error || access.error) return <p>Không thể kiểm tra quyền truy cập. Vui lòng thử lại.</p>;
+  if (!menus.data) return <PageLoading />;
+  if (menus.data.getSuperMenus.flat.length === 0 && pathname !== '/nothing') return <PageLoading />;
+  if (pathname === '/landing') return <PageLoading />;
+  if (!specialPage && access.data?.canAccessPage !== true) return <PageLoading />;
   return <>{children}</>;
 };
 

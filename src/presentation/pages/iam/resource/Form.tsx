@@ -21,7 +21,11 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 
 // import from common
-import { REQUEST_TYPE_LIST, METHOD_LIST } from '@/common/constants';
+import {
+  REQUEST_TYPE_LIST,
+  METHOD_LIST,
+  RequestType,
+} from '@/common/constants';
 
 // import from domain
 import { ResourceEntity } from '@/domain/entities';
@@ -52,6 +56,7 @@ const ResourceForm: React.FC<ResourceFormProps> = ({
     handleSubmit,
     formState: { errors },
     control,
+    watch,
   } = form;
 
   const { fields, append, remove } = useFieldArray({
@@ -241,41 +246,59 @@ const ResourceForm: React.FC<ResourceFormProps> = ({
               </Box>
 
               <Box sx={{ flex: 1 }}>
-                <Controller
-                  name={`actions.${index}.method`}
-                  control={control}
-                  rules={{
-                    required: t('resource.form.error.action.method', {
-                      ns: 'iam',
-                    }),
-                  }}
-                  render={({ field }) => (
-                    <FormControl
-                      fullWidth
-                      size="small"
-                      error={!!errors.actions?.[index]?.method}
-                    >
-                      <InputLabel>
-                        {t('resource.form.action.method', { ns: 'iam' })}
-                      </InputLabel>
-                      <Select
-                        {...field}
-                        label={t('resource.form.action.method', { ns: 'iam' })}
+                {watch(`actions.${index}.requestType`) ===
+                RequestType.GRAPHQL ? (
+                  <TextField
+                    label={t('resource.form.action.method', { ns: 'iam' })}
+                    fullWidth
+                    size="small"
+                    {...register(`actions.${index}.method`, {
+                      required: t('resource.form.error.action.method', {
+                        ns: 'iam',
+                      }),
+                    })}
+                    error={!!errors.actions?.[index]?.method}
+                    helperText={errors.actions?.[index]?.method?.message}
+                  />
+                ) : (
+                  <Controller
+                    name={`actions.${index}.method`}
+                    control={control}
+                    rules={{
+                      required: t('resource.form.error.action.method', {
+                        ns: 'iam',
+                      }),
+                    }}
+                    render={({ field }) => (
+                      <FormControl
+                        fullWidth
+                        size="small"
+                        error={!!errors.actions?.[index]?.method}
                       >
-                        {METHOD_LIST.map((method) => (
-                          <MenuItem key={method.value} value={method.value}>
-                            {method.label}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                      {errors.actions?.[index]?.method && (
-                        <FormHelperText>
-                          {errors.actions[index]?.method?.message}
-                        </FormHelperText>
-                      )}
-                    </FormControl>
-                  )}
-                />
+                        <InputLabel>
+                          {t('resource.form.action.method', { ns: 'iam' })}
+                        </InputLabel>
+                        <Select
+                          {...field}
+                          label={t('resource.form.action.method', {
+                            ns: 'iam',
+                          })}
+                        >
+                          {METHOD_LIST.map((method) => (
+                            <MenuItem key={method.value} value={method.value}>
+                              {method.label}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                        {errors.actions?.[index]?.method && (
+                          <FormHelperText>
+                            {errors.actions[index]?.method?.message}
+                          </FormHelperText>
+                        )}
+                      </FormControl>
+                    )}
+                  />
+                )}
               </Box>
 
               <Box sx={{ flex: 1 }}>

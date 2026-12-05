@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { SuperMenu, Menu } from '@/infrastructure/graphql/generated';
+import { SuperMenu, Menu, MenuFlatNode } from '@/infrastructure/graphql/generated';
 
 // import from common
 import { IAppList } from '@/common/interfaces';
@@ -8,9 +8,11 @@ import { getAppListFromSuperMenus } from '@/common/utils';
 export interface MenuState {
   isLoaded: boolean;
   superMenus: SuperMenu[];
+  flatMenus: MenuFlatNode[];
   menus: Menu[];
   appList: IAppList[];
   setSuperMenus: (superMenus: SuperMenu[]) => void;
+  setFlatMenus: (menus: MenuFlatNode[]) => void;
   setMenus: (menus: Menu[]) => void;
   clearAll: () => void;
   clearMenus: () => void;
@@ -21,6 +23,7 @@ export interface MenuState {
 export const useMenuStore = create<MenuState>((set) => ({
   isLoaded: false,
   superMenus: [],
+  flatMenus: [],
   menus: [],
   appList: [],
   setSuperMenus: (superMenus: SuperMenu[]) =>
@@ -35,6 +38,7 @@ export const useMenuStore = create<MenuState>((set) => ({
     set((state: MenuState) => {
       return { ...state, menus };
     }),
+  setFlatMenus: (flatMenus) => set({ flatMenus }),
   clearMenus: () =>
     set((state: MenuState) => {
       return { ...state, menus: [] };
@@ -43,7 +47,7 @@ export const useMenuStore = create<MenuState>((set) => ({
     set((state: MenuState) => {
       return { ...state, superMenus: [] };
     }),
-  clearAll: () => set({ superMenus: [], menus: [], appList: [] }),
+  clearAll: () => set({ superMenus: [], flatMenus: [], menus: [], appList: [], isLoaded: false }),
   setIsLoaded: (isLoaded: boolean) =>
     set((state: MenuState) => ({
       ...state,
